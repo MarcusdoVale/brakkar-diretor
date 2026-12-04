@@ -1,0 +1,19 @@
+{
+  "name": "Brakkar · Diretor de Reels",
+  "short_name": "Diretor",
+  "description": "Camera com marca d'agua e roteiro de planos no tempo da musica, para filmar carro em 9:16.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090a0d",
+  "theme_color": "#090a0d",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23090a0d'/%3E%3Crect x='104' y='96' width='304' height='320' rx='26' fill='none' stroke='%23f2f3f5' stroke-width='18'/%3E%3Ccircle cx='256' cy='256' r='74' fill='none' stroke='%23f2f3f5' stroke-width='18'/%3E%3Ccircle cx='256' cy='256' r='26' fill='%23ff4438'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090a0d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Brakkar · Diretor de Reels</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#090a0d; --bg2:#12141a; --bg3:#1c1f27; --linha:#2a2e38;
+  --tx:#f2f3f5; --tx2:#9aa0ac; --tx3:#656c7a;
+  --rec:#ff4438; --ok:#5ad08a; --av:#e8b84b;
+  --cond:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --semi:"Barlow Semi Condensed","Roboto Condensed",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);
+  font-family:var(--semi);overscroll-behavior:none}
+body{display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:var(--cond);font-weight:700;letter-spacing:.04em;margin:0}
+button{font-family:var(--semi);font-size:16px;color:var(--tx);background:var(--bg3);
+  border:1px solid var(--linha);border-radius:12px;padding:12px 16px;cursor:pointer}
+button:active{background:#262a34}
+button.pri{background:var(--tx);color:#000;border-color:var(--tx);font-weight:600}
+button.sm{padding:8px 12px;font-size:14px;border-radius:9px}
+input,select{font-family:var(--semi);font-size:16px;color:var(--tx);background:var(--bg2);
+  border:1px solid var(--linha);border-radius:10px;padding:11px 12px;width:100%}
+label{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--tx3);margin:0 0 6px}
+.campo{margin-bottom:14px}
+.lin{display:flex;gap:10px}.lin>*{flex:1}
+#telas{flex:1;min-height:0;position:relative}
+.tela{position:absolute;inset:0;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.tela.on{display:block}
+.pad{padding:18px}
+nav{display:flex;border-top:1px solid var(--linha);background:var(--bg2);flex:0 0 auto}
+nav button{flex:1;background:none;border:none;border-radius:0;padding:10px 2px 12px;
+  font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--tx3)}
+nav button .ic{display:block;font-size:19px;line-height:1.25;margin-bottom:1px}
+nav button.on{color:var(--tx)}
+/* ---------- filmar ---------- */
+#palco{position:relative;width:100%;height:100%;background:#000;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+/* o canvas de 1080x1920 e quem da o tamanho: o quadro nasce na proporcao
+   certa em qualquer tela, e as camadas de cima se grudam nele */
+#quadro{position:relative;display:block;max-width:100%;max-height:100%;background:#000;
+  line-height:0}
+#cv{display:block;position:static;max-width:100%;max-height:100%;width:auto;height:auto;
+  z-index:1}
+#gv,#vid{position:absolute;inset:0;width:100%;height:100%;display:block}
+#vid{z-index:0;opacity:.01;object-fit:cover;pointer-events:none}
+#gv{z-index:2;pointer-events:none}
+#hud{position:absolute;inset:0;z-index:3;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:space-between}
+#hud>*{pointer-events:auto}
+#topo{padding:10px 12px;display:flex;justify-content:flex-end;
+  background:linear-gradient(#0009,#0000)}
+#rotulo{margin-bottom:8px;transition:opacity .2s}
+#rotulo .n{font-family:var(--cond);font-size:12px;letter-spacing:.14em;color:#ffffff9c}
+#rotulo .t{font-family:var(--cond);font-weight:700;font-size:22px;line-height:1.12;
+  text-shadow:0 2px 10px #000c}
+#rotulo .e{font-size:13.5px;color:#ffffffd4;line-height:1.3;margin-top:2px;
+  text-shadow:0 1px 6px #000c}
+#hud.rec #rotulo,#hud.rec #dica{opacity:0}
+#cron{font-family:var(--cond);font-weight:700;font-size:30px;line-height:1;
+  text-align:right;text-shadow:0 2px 8px #000;white-space:nowrap}
+#cron small{display:block;font-size:11px;font-weight:400;letter-spacing:.1em;
+  color:#ffffff9a}
+#baixo{padding:8px 12px 14px;background:linear-gradient(#0000 0%,#000a 32%,#000e 100%)}
+#dica{font-size:12.5px;color:#ffffffb8;line-height:1.35;margin-bottom:10px;
+  text-shadow:0 1px 6px #000c;transition:opacity .2s}
+#botoes{display:flex;align-items:center;gap:14px}
+#rec{width:70px;height:70px;border-radius:50%;background:#fff2;border:4px solid #fff;
+  padding:0;flex:0 0 auto;position:relative}
+#rec::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--rec);
+  transition:border-radius .15s,inset .15s}
+#rec.gravando::after{inset:18px;border-radius:5px}
+#rec:disabled{opacity:.45}
+.nav2{flex:1;display:flex;gap:8px;justify-content:space-between;align-items:center}
+.nav2 button{background:#000000a8;border-color:#ffffff30;backdrop-filter:blur(6px)}
+#passo{font-family:var(--cond);font-size:13px;letter-spacing:.08em;color:#fffc;
+  text-align:center;min-width:58px;line-height:1.3}
+#aviso{position:absolute;inset:0;z-index:5;background:#090a0df2;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;
+  text-align:center;font-size:15px;line-height:1.45}
+#aviso.on{display:flex}
+#aviso h2{font-size:22px}
+#aviso p{margin:0;color:var(--tx2)}
+#flash{position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;
+  transition:opacity .25s}
+#nivel{position:absolute;left:0;right:0;top:50%;z-index:3;pointer-events:none;
+  display:none;align-items:center;justify-content:center;transform:translateY(-50%)}
+#nivel.on{display:flex}
+#nivel i{display:block;height:2px;width:32%;background:#ffffff5c}
+#nivel b{font-family:var(--cond);font-size:12px;letter-spacing:.08em;padding:0 10px;
+  color:#ffffff9c;white-space:nowrap}
+#nivel.reto i{background:var(--ok)}
+#nivel.reto b{color:var(--ok)}
+#zoom{position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:3;
+  height:38%;display:none}
+#zoom.on{display:block}
+#zoom input{writing-mode:vertical-lr;direction:rtl;width:32px;height:100%;padding:0;
+  background:none;border:none}
+/* ---------- listas ---------- */
+.card{background:var(--bg2);border:1px solid var(--linha);border-radius:14px;
+  padding:13px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
+.card .num{font-family:var(--cond);font-weight:700;font-size:20px;color:var(--tx3);
+  width:26px;flex:0 0 auto;text-align:center;padding-top:1px}
+.card.feito{border-color:#2f6c4a}
+.card.feito .num{color:var(--ok)}
+.card .corpo{flex:1;min-width:0}
+.card .tt{font-family:var(--cond);font-weight:600;font-size:18px;line-height:1.15}
+.card .sub{font-size:13px;color:var(--tx2);line-height:1.35;margin-top:3px}
+.card .meta{font-family:var(--cond);font-size:12px;letter-spacing:.07em;
+  color:var(--tx3);margin-top:5px;text-transform:uppercase}
+.card .meta .arq{text-transform:none;letter-spacing:.02em;color:var(--tx2)}
+.card .acoes{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.bloco{background:var(--bg2);border:1px solid var(--linha);border-radius:14px;
+  padding:16px;margin-bottom:14px}
+.bloco h3{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx2);
+  margin-bottom:12px}
+.tot{font-family:var(--cond);display:flex;justify-content:space-between;gap:10px;
+  font-size:15px;padding:7px 0;border-bottom:1px solid var(--linha)}
+.tot:last-child{border:none}
+.tot b{font-weight:600;white-space:nowrap}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:9px 0;border-bottom:1px solid var(--linha);font-size:14.5px}
+.sw:last-child{border:none}
+.sw input{width:50px;height:28px;flex:0 0 auto;appearance:none;-webkit-appearance:none;
+  background:var(--bg3);border:1px solid var(--linha);border-radius:14px;
+  position:relative;padding:0}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;
+  border-radius:50%;background:var(--tx3);transition:left .15s,background .15s}
+.sw input:checked{background:#2c4a39;border-color:#3d6b52}
+.sw input:checked::after{left:24px;background:var(--ok)}
+p.obs{font-size:13.5px;color:var(--tx2);line-height:1.5}
+p.obs b{color:var(--tx)}
+ol.pass{font-size:14px;color:var(--tx2);line-height:1.55;padding-left:20px;margin:0}
+ol.pass li{margin-bottom:9px}
+ol.pass b{color:var(--tx)}
+.fita{background:#2a1f10;border:1px solid #5c431d;color:#f0d9a8;border-radius:11px;
+  padding:11px 13px;font-size:13.5px;line-height:1.45;margin-bottom:14px}
+video.prev{width:100%;border-radius:11px;background:#000;margin-top:9px;display:none}
+.vazio{text-align:center;color:var(--tx3);font-size:14px;padding:34px 10px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<div id="telas">
+
+  <!-- ======================= FILMAR ======================= -->
+  <section class="tela on" id="t-filmar">
+    <div id="palco">
+      <div id="quadro">
+        <video id="vid" playsinline muted autoplay></video>
+        <canvas id="cv" width="1080" height="1920"></canvas>
+        <canvas id="gv" width="1080" height="1920"></canvas>
+        <div id="flash"></div>
+        <div id="nivel"><i></i><b>no nível</b><i></i></div>
+        <div id="zoom"><input type="range" min="1" max="1" step="0.1" value="1" id="zr"></div>
+        <div id="hud">
+          <div id="topo">
+            <div id="cron">0,0<small id="cronl">SEGUNDOS</small></div>
+          </div>
+          <div id="baixo">
+            <div id="rotulo">
+              <div class="n">PLANO <span id="rn">1</span>/<span id="rt">14</span></div>
+              <div class="t" id="rtt">—</div>
+              <div class="e" id="rte"></div>
+            </div>
+            <div id="dica"></div>
+            <div id="botoes">
+              <button id="rec" aria-label="Gravar"></button>
+              <div class="nav2">
+                <button class="sm" id="ant">&lsaquo; Antes</button>
+                <div id="passo">—</div>
+                <button class="sm" id="prox">Depois &rsaquo;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="aviso"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= PLANOS ======================= -->
+  <section class="tela" id="t-planos">
+    <div class="pad">
+      <h1 style="font-size:26px;margin-bottom:4px">Roteiro de filmagem</h1>
+      <p class="obs" style="margin:0 0 16px">Cada plano é um corte já no tempo da música.
+        Grave na ordem e os cortes caem no tempo sem edição.</p>
+      <div class="bloco" id="resumo"></div>
+      <div id="lista"></div>
+    </div>
+  </section>
+
+  <!-- ======================= ENTREGAR ======================= -->
+  <section class="tela" id="t-entregar">
+    <div class="pad">
+      <h1 style="font-size:26px;margin-bottom:4px">Entregar</h1>
+      <p class="obs" style="margin:0 0 16px">Baixe os clipes na ordem, junto com o roteiro
+        e o <b>montar.bat</b>, que cola tudo no tempo certo no seu PC.</p>
+      <div id="entrega"></div>
+    </div>
+  </section>
+
+  <!-- ======================= AJUSTES ======================= -->
+  <section class="tela" id="t-ajustes">
+    <div class="pad">
+      <h1 style="font-size:26px;margin-bottom:14px">Ajustes</h1>
+
+      <div class="bloco">
+        <h3>Marca d'água (vai gravada no vídeo)</h3>
+        <div class="sw"><span>Gravar a marca</span>
+          <input type="checkbox" id="a-marca" checked></div>
+        <div class="campo" style="margin-top:12px"><label>Nome</label>
+          <input id="a-nome" value="MARCUS DO VALE"></div>
+        <div class="campo"><label>Telefone</label>
+          <input id="a-fone" value="34 99981-1244"></div>
+        <div class="lin">
+          <div class="campo"><label>Canto</label>
+            <select id="a-canto">
+              <option value="alto-esquerda">Alto, à esquerda</option>
+              <option value="alto-direita">Alto, à direita</option>
+              <option value="baixo-esquerda">Baixo, à esquerda</option>
+              <option value="baixo-direita">Baixo, à direita</option>
+            </select></div>
+          <div class="campo"><label>Força</label>
+            <select id="a-op">
+              <option value="0.6">Discreta</option>
+              <option value="0.85">Normal</option>
+              <option value="1">Forte</option>
+            </select></div>
+        </div>
+        <div class="campo"><label>Logo em PNG (opcional, fundo transparente)</label>
+          <input type="file" id="a-logo" accept="image/png,image/webp,image/jpeg"></div>
+        <div class="sw"><span>Só o logo, sem o texto</span>
+          <input type="checkbox" id="a-solologo"></div>
+      </div>
+
+      <div class="bloco">
+        <h3>Música e cortes</h3>
+        <div class="campo"><label>Batidas por minuto da música (BPM)</label>
+          <input id="a-bpm" type="number" inputmode="decimal" value="118" step="0.1"></div>
+        <div class="sw"><span>Metrônomo durante a gravação</span>
+          <input type="checkbox" id="a-click" checked></div>
+        <div class="sw"><span>Folga de 0,6 s em cada clipe</span>
+          <input type="checkbox" id="a-margem" checked></div>
+        <p class="obs" style="margin:10px 0 0">A folga dá o que aparar, e o
+          <b>montar.bat</b> já apara. Desligada, o clipe sai no tamanho exato do corte.</p>
+      </div>
+
+      <div class="bloco">
+        <h3>Guias na tela (não entram no vídeo)</h3>
+        <div class="sw"><span>Alvo do enquadramento</span>
+          <input type="checkbox" id="a-alvo" checked></div>
+        <div class="sw"><span>Área que o Instagram cobre</span>
+          <input type="checkbox" id="a-segura" checked></div>
+        <div class="sw"><span>Nível (telefone torto)</span>
+          <input type="checkbox" id="a-nivel" checked></div>
+        <div class="sw"><span>Linhas de terço</span>
+          <input type="checkbox" id="a-terco"></div>
+        <div class="sw"><span>Seta do movimento</span>
+          <input type="checkbox" id="a-mov" checked></div>
+      </div>
+
+      <div class="bloco">
+        <h3>Câmera</h3>
+        <div class="campo"><label>Qual câmera</label>
+          <select id="a-cam"><option value="">automática</option></select></div>
+        <div class="campo"><label>Qualidade</label>
+          <select id="a-qual">
+            <option value="8000000">Média (8 Mbps)</option>
+            <option value="12000000">Alta (12 Mbps)</option>
+            <option value="20000000">Máxima (20 Mbps)</option>
+          </select></div>
+        <button id="a-reabrir">Reabrir a câmera</button>
+        <p class="obs" style="margin:12px 0 0" id="a-diag"></p>
+      </div>
+
+      <div class="bloco">
+        <h3>Apagar</h3>
+        <button id="a-limpa">Apagar todos os clipes gravados</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= COMO FILMAR ======================= -->
+  <section class="tela" id="t-dicas">
+    <div class="pad">
+      <h1 style="font-size:26px;margin-bottom:14px">Como filmar</h1>
+
+      <div class="fita">Telefone <b>em pé</b>, sempre. Foi o que faltou nas fotos:
+        deitado dá 1280×960, que precisa subir 2× para encher o Reels e sai mole.</div>
+
+      <div class="bloco"><h3>As seis coisas que mudam tudo</h3>
+      <ol class="pass">
+        <li><b>Abaixe.</b> Quase tudo do lado de fora se filma na altura do joelho.
+          Na altura do olho o carro parece carro de aluguel.</li>
+        <li><b>Ande, não dê zoom.</b> O movimento é você se mexendo. Zoom digital só
+          borra. Passo curto, pé inteiro no chão, braços colados no corpo.</li>
+        <li><b>Devagar.</b> Metade da velocidade que parece certa. O relógio na tela
+          mostra quanto falta do movimento; termine junto com ele.</li>
+        <li><b>Sol nas suas costas</b>, nunca de frente. Melhor hora: a primeira e a
+          última do dia. Meio-dia estoura o capô e enche o vidro de reflexo.</li>
+        <li><b>Carro limpo e vidro seco.</b> Água secando aparece mais no vídeo que na
+          foto. Pretinho no pneu é meio minuto de trabalho e aparece.</li>
+        <li><b>Fundo limpo.</b> Um poste atrás do carro rouba o plano. Ande dois metros
+          e ele sai de trás do carro.</li>
+      </ol></div>
+
+      <div class="bloco"><h3>O que o Instagram cobre</h3>
+      <p class="obs">Os últimos 400 pixels de baixo ficam embaixo do seu nome, da legenda
+        e do áudio. A coluna da direita leva os botões de curtir e comentar. A faixa
+        escura na tela é exatamente isso: <b>não deixe nada que importa ali</b> — nem o
+        carro inteiro, nem placa, nem preço.</p></div>
+
+      <div class="bloco"><h3>Som</h3>
+      <p class="obs">O app grava <b>sem áudio</b>, de propósito. Vento no microfone não
+        tem salvação, e a música entra depois. Se quiser o som do motor, grave um clipe
+        separado com o telefone perto do escapamento e sem vento.</p></div>
+
+      <div class="bloco"><h3>Depois de gravar</h3>
+      <p class="obs">Em <b>Entregar</b> você baixa os clipes numerados, o roteiro e o
+        <b>montar.bat</b>. Jogue os três na mesma pasta no PC e dê dois cliques no .bat:
+        ele apara cada clipe no tempo exato e cola tudo em <b>bruto.mp4</b>, 1080×1920,
+        30 fps, no mesmo encode que você já usa. Daí entram a música e os textos.</p></div>
+    </div>
+  </section>
+
+</div>
+
+<nav>
+  <button class="on" data-t="filmar"><span class="ic">&#9679;</span>Filmar</button>
+  <button data-t="planos"><span class="ic">&#9776;</span>Planos</button>
+  <button data-t="entregar"><span class="ic">&#8595;</span>Entregar</button>
+  <button data-t="dicas"><span class="ic">?</span>Como</button>
+  <button data-t="ajustes"><span class="ic">&#9881;</span>Ajustes</button>
+</nav>
+
+<script>
+"use strict";
+var W=1080, H=1920;
+var $=function(s){return document.querySelector(s);};
+var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s));};
+
+/* ================================================================ ROTEIRO
+   Cada plano é um corte. "tempos" é a duração em batidas da música, então a
+   soma dos planos cai exatamente na grade do áudio.
+   alvo = onde o assunto deve ficar, em fração do quadro de 1080x1920.      */
+var PLANOS=[
+ {id:"abre",  nome:"Abertura: o detalhe que abre", tempos:4, mov:"recua", alt:"joelho",
+  alvo:{x:.14,y:.30,w:.72,h:.40},
+  enq:"Emblema, farol ou roda bem perto, enchendo quase o quadro.",
+  dica:"Comece colado no detalhe e ande para trás. É o plano que segura o dedo; se ele não prender, o resto não é visto."},
+ {id:"frente34", nome:"Revelação: 3/4 da frente", tempos:8, mov:"orbita-dir", alt:"joelho",
+  alvo:{x:.05,y:.33,w:.90,h:.34},
+  enq:"Frente e lateral juntas, carro inteiro, faróis virados para você.",
+  dica:"Gire em volta do carro, não no próprio eixo. Oito tempos é muito tempo: comece bem de lado e termine quase de frente."},
+ {id:"lateral", nome:"Lateral inteira, rente ao chão", tempos:4, mov:"pan-dir", alt:"canela",
+  alvo:{x:.02,y:.38,w:.96,h:.24},
+  enq:"O perfil do carro atravessando o quadro, bem baixo.",
+  dica:"Agache e caminhe de lado, paralelo ao carro. Deixa o carro comprido e baixo — é o que vende desenho."},
+ {id:"roda", nome:"Roda e pneu", tempos:4, mov:"avanca", alt:"chao",
+  alvo:{x:.18,y:.34,w:.64,h:.34},
+  enq:"A roda cheia no quadro, com um pedaço do para-lama.",
+  dica:"Encoste o telefone quase no chão e chegue perto. Liga de alumínio e pneu em bom estado dizem mais que a palavra conservado."},
+ {id:"luz", nome:"Farol ou lanterna", tempos:2, mov:"parado", alt:"cintura",
+  alvo:{x:.20,y:.36,w:.60,h:.26},
+  enq:"O conjunto óptico de perto, de ladinho, pegando o brilho.",
+  dica:"Dois tempos, um susto. Se puder, acenda: luz acesa num carro de dez anos diz que está tudo funcionando."},
+ {id:"tras34", nome:"Traseira 3/4", tempos:4, mov:"orbita-esq", alt:"joelho",
+  alvo:{x:.06,y:.33,w:.88,h:.34},
+  enq:"Traseira e lateral, carro inteiro, lanternas para você.",
+  dica:"Mesma altura da frente, para os dois planos conversarem. Nome do modelo na tampa legível."},
+ {id:"porta", nome:"A porta abrindo", tempos:4, mov:"avanca", alt:"peito",
+  alvo:{x:.08,y:.28,w:.84,h:.46},
+  enq:"Começa na porta fechada, abre, e você entra com a câmera.",
+  dica:"É a dobradiça do vídeo: tira o espectador de fora e põe dentro. Abra devagar, com a mão fora do quadro."},
+ {id:"volante", nome:"Volante e painel", tempos:4, mov:"pan-dir", alt:"assento",
+  alvo:{x:.08,y:.30,w:.84,h:.40},
+  enq:"Volante inteiro com o painel atrás, do lado do motorista.",
+  dica:"Abra a porta do carona e filme de lá, ou sente e filme para o lado. Limpe o painel: poeira aparece muito mais no vídeo."},
+ {id:"km", nome:"A quilometragem", tempos:4, mov:"avanca", alt:"assento",
+  alvo:{x:.22,y:.38,w:.56,h:.22},
+  enq:"O número do odômetro nítido, enchendo a largura.",
+  dica:"Ligue a chave para o painel acender. Esse é o plano que prova o número que você escreve na tela — sem ele é só promessa."},
+ {id:"cambio", nome:"O câmbio, com a mão", tempos:4, mov:"desce", alt:"assento",
+  alvo:{x:.18,y:.34,w:.64,h:.34},
+  enq:"A alavanca de perto; sua mão entra e move uma vez.",
+  dica:"Mão humana no quadro muda o plano de catálogo para demonstração. Se tem modo manual, mostre o movimento."},
+ {id:"central", nome:"Multimídia e ar", tempos:4, mov:"pan-esq", alt:"assento",
+  alvo:{x:.14,y:.34,w:.72,h:.34},
+  enq:"A tela central ligada e os comandos do ar.",
+  dica:"Tela acesa, não apagada. Se tem câmera de ré ou espelhamento, deixe aparecendo na tela."},
+ {id:"tras_porta", nome:"Banco de trás ou porta-malas", tempos:4, mov:"avanca", alt:"peito",
+  alvo:{x:.06,y:.30,w:.88,h:.42},
+  enq:"Banco traseiro limpo, ou a mala aberta e vazia.",
+  dica:"Família olha espaço. Mala vazia e forrada vale mais que dizer que é grande."},
+ {id:"andando", nome:"O carro andando", tempos:8, mov:"passagem", alt:"joelho",
+  alvo:{x:.04,y:.36,w:.92,h:.28},
+  enq:"O carro atravessando o quadro, da esquerda para a direita.",
+  dica:"É o plano que falta em todo anúncio de loja. Alguém dirige devagar e passa na sua frente; você fica firme e deixa o carro entrar e sair do quadro. Oito tempos dão duas passadas."},
+ {id:"final", nome:"Final parado, com espaço pro preço", tempos:8, mov:"parado", alt:"joelho",
+  alvo:{x:.06,y:.14,w:.88,h:.44},
+  enq:"Carro inteiro em 3/4, empurrado para cima do quadro.",
+  dica:"O terço de baixo tem de ficar vazio: é onde entra o preço. Por isso o alvo está alto. Oito tempos parados, sem tremer — apoie num poste ou no capô de outro carro."}
+];
+
+var MOVTX={"recua":"Ande para trás","avanca":"Chegue perto",
+ "pan-dir":"Caminhe para a direita","pan-esq":"Caminhe para a esquerda",
+ "orbita-dir":"Gire em volta, pra direita","orbita-esq":"Gire em volta, pra esquerda",
+ "sobe":"Suba a câmera","desce":"Desça a câmera","parado":"Firme, sem mexer",
+ "passagem":"Firme: o carro atravessa"};
+var ALTTX={"chao":"rente ao chão","canela":"altura da canela","joelho":"altura do joelho",
+ "cintura":"altura da cintura","peito":"altura do peito","assento":"sentado, dentro"};
+
+/* ================================================================ ESTADO */
+var S={bpm:118,click:true,margem:true,camId:"",bits:12000000,
+ marca:{on:true,nome:"MARCUS DO VALE",fone:"34 99981-1244",canto:"alto-esquerda",
+        op:.85,solologo:false},
+ guias:{alvo:true,segura:true,nivel:true,terco:false,mov:true}};
+try{
+  var g=localStorage.getItem("brakkar-diretor");
+  if(g){
+    var o=JSON.parse(g);
+    for(var k in o){
+      if(k==="marca"||k==="guias"){for(var j in o[k])S[k][j]=o[k][j];}
+      else S[k]=o[k];
+    }
+  }
+}catch(e){}
+function salva(){try{localStorage.setItem("brakkar-diretor",JSON.stringify(S));}catch(e){}}
+
+var clipes={};            /* id -> {blob,url,ext,bytes,quando} */
+var logoImg=null;
+try{
+  var lg=localStorage.getItem("brakkar-logo");
+  if(lg){logoImg=new Image();logoImg.src=lg;}
+}catch(e){}
+
+function beat(){return 60/(S.bpm||118);}
+function durPlano(p){return p.tempos*beat();}
+function totalSeg(){var t=0;PLANOS.forEach(function(p){t+=durPlano(p);});return t;}
+function totalTempos(){var t=0;PLANOS.forEach(function(p){t+=p.tempos;});return t;}
+function fmt(n){return n.toFixed(2).replace(".",",");}
+function feitos(){
+  var r=[];PLANOS.forEach(function(p,i){if(clipes[p.id])r.push({p:p,i:i});});return r;
+}
+
+/* ================================================================ NAVEGAÇÃO */
+function vaiPara(nome){
+  $$("nav button").forEach(function(x){x.classList.toggle("on",x.getAttribute("data-t")===nome);});
+  $$(".tela").forEach(function(t){t.classList.remove("on");});
+  $("#t-"+nome).classList.add("on");
+  if(nome==="planos")pintaPlanos();
+  if(nome==="entregar")pintaEntrega();
+  if(nome==="filmar")garanteCamera();
+}
+$$("nav button").forEach(function(b){
+  b.onclick=function(){vaiPara(b.getAttribute("data-t"));};
+});
+
+/* ================================================================ CÂMERA */
+var cv=$("#cv"), ctx=cv.getContext("2d",{alpha:false});
+var gv=$("#gv"), gtx=gv.getContext("2d");
+var video=$("#vid");
+var stream=null, track=null, rodando=false, erroCam="";
+var gravando=false, t0=0, durAlvo=0, pid=0;
+
+function avisa(html,botao){
+  var a=$("#aviso");
+  a.innerHTML=html+(botao?'<button class="pri" id="av-b">'+botao+"</button>":"");
+  a.classList.add("on");
+  if(botao)$("#av-b").onclick=function(){a.classList.remove("on");garanteCamera(true);};
+}
+function escondeAviso(){$("#aviso").classList.remove("on");}
+
+function garanteCamera(forcar){
+  if(stream&&!forcar)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    erroCam="este navegador não tem getUserMedia";
+    avisa("<h2>Este navegador não dá câmera para a página</h2><p>Abra num endereço "+
+      "<b>https://</b> no Chrome ou no Safari. Em http:// comum, nenhum navegador de "+
+      "celular libera a câmera.</p>");
+    diag();return;
+  }
+  if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}
+  var vid={facingMode:{ideal:"environment"},
+    width:{ideal:1080},height:{ideal:1920},frameRate:{ideal:30,max:30}};
+  if(S.camId)vid.deviceId={exact:S.camId};
+  navigator.mediaDevices.getUserMedia({video:vid,audio:false}).then(function(st){
+    stream=st;track=st.getVideoTracks()[0];
+    video.srcObject=st;
+    var pl=video.play();if(pl&&pl.catch)pl.catch(function(){});
+    escondeAviso();
+    listaCameras();montaZoom();diag();pedeNivel();manterAcesa();
+  }).catch(function(e){
+    erroCam=e.name+": "+e.message;
+    var negado=/NotAllowed|Permission|Denied/i.test(e.name+" "+e.message);
+    avisa("<h2>"+(negado?"A câmera foi negada":"Não abriu a câmera")+"</h2><p>"+
+      (negado?"Toque no cadeado ao lado do endereço e libere a câmera para este site."
+             :"Mensagem do navegador: "+e.name+". Se o endereço não for https://, a "+
+              "câmera não abre.")+"</p>","Tentar de novo");
+    diag();
+  });
+}
+function listaCameras(){
+  if(!navigator.mediaDevices.enumerateDevices)return;
+  navigator.mediaDevices.enumerateDevices().then(function(ds){
+    var sel=$("#a-cam");sel.innerHTML="";
+    var auto=document.createElement("option");
+    auto.value="";auto.textContent="automática (traseira)";sel.appendChild(auto);
+    ds.filter(function(d){return d.kind==="videoinput";}).forEach(function(d,i){
+      var o=document.createElement("option");
+      o.value=d.deviceId;o.textContent=d.label||("Câmera "+(i+1));sel.appendChild(o);
+    });
+    sel.value=S.camId||"";
+  }).catch(function(){});
+}
+function montaZoom(){
+  var z=$("#zoom");
+  try{
+    var c=track.getCapabilities?track.getCapabilities():{};
+    if(c.zoom&&c.zoom.max>c.zoom.min){
+      var r=$("#zr");
+      r.min=c.zoom.min;r.max=c.zoom.max;r.step=c.zoom.step||.1;
+      r.value=track.getSettings().zoom||c.zoom.min;
+      z.classList.add("on");
+      r.oninput=function(e){
+        track.applyConstraints({advanced:[{zoom:+e.target.value}]}).catch(function(){});
+      };
+      return;
+    }
+  }catch(e){}
+  z.classList.remove("on");
+}
+function diag(){
+  var t="";
+  if(track){
+    var s=track.getSettings();
+    t="Entrando "+s.width+"×"+s.height+" a "+Math.round(s.frameRate||30)+" fps. "+
+      "Gravando em "+(mime()||"nenhum formato suportado")+".";
+  }else t="Câmera fechada. "+(erroCam||"");
+  t+=" Endereço "+location.protocol+"//"+location.hostname+
+     (window.isSecureContext?" (seguro)":" — NÃO é seguro, a câmera não abre aqui.");
+  $("#a-diag").textContent=t;
+}
+var wl=null;
+function manterAcesa(){
+  try{
+    if("wakeLock" in navigator&&!wl)
+      navigator.wakeLock.request("screen").then(function(s){wl=s;}).catch(function(){});
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible"){wl=null;manterAcesa();}
+});
+
+/* ================================================================ MARCA */
+var zapCache=null;
+function glifoZap(s){
+  if(zapCache&&zapCache.width===s)return zapCache;
+  var c=document.createElement("canvas");c.width=c.height=s;
+  var x=c.getContext("2d");
+  x.fillStyle="#fff";x.beginPath();x.arc(s/2,s/2,s/2,0,Math.PI*2);x.fill();
+  x.globalCompositeOperation="destination-out";
+  x.save();x.scale(s,s);x.beginPath();
+  x.moveTo(.30,.26);
+  x.bezierCurveTo(.32,.23,.36,.23,.38,.26);
+  x.lineTo(.45,.38);
+  x.bezierCurveTo(.46,.40,.46,.42,.44,.44);
+  x.lineTo(.40,.48);
+  x.bezierCurveTo(.39,.49,.39,.51,.40,.53);
+  x.bezierCurveTo(.45,.62,.52,.69,.61,.74);
+  x.bezierCurveTo(.63,.75,.65,.75,.66,.74);
+  x.lineTo(.70,.70);
+  x.bezierCurveTo(.72,.68,.74,.68,.76,.69);
+  x.lineTo(.88,.76);
+  x.bezierCurveTo(.91,.78,.91,.82,.88,.84);
+  x.bezierCurveTo(.82,.90,.74,.93,.68,.90);
+  x.bezierCurveTo(.50,.82,.25,.57,.22,.40);
+  x.bezierCurveTo(.19,.33,.24,.31,.30,.26);
+  x.closePath();x.fill();x.restore();
+  x.globalCompositeOperation="source-over";
+  zapCache=c;return c;
+}
+function larg(c,txt,tr){
+  var w=0;for(var i=0;i<txt.length;i++)w+=c.measureText(txt[i]).width;
+  return w+tr*Math.max(txt.length-1,0);
+}
+function escreve(c,txt,x,y,tr,dir){
+  var w=larg(c,txt,tr), cx=(dir==="r")?x-w:x;
+  for(var i=0;i<txt.length;i++){
+    c.fillText(txt[i],cx,y);cx+=c.measureText(txt[i]).width+tr;
+  }
+  return w;
+}
+var FC='"Barlow Condensed","Arial Narrow",sans-serif';
+function desenhaMarca(c){
+  var m=S.marca;if(!m.on)return;
+  var MX=60, MY=120;
+  var dir=(m.canto.indexOf("direita")>=0)?"r":"l";
+  var baixo=(m.canto.indexOf("baixo")===0);
+  var temLogo=!!(logoImg&&logoImg.complete&&logoImg.naturalWidth);
+  var lw=0, lh=0;
+  if(temLogo){lh=m.solologo?112:74;lw=logoImg.naturalWidth/logoImg.naturalHeight*lh;}
+  var linhas=[];
+  if(!m.solologo||!temLogo){
+    linhas.push({t:String(m.nome||"").toUpperCase(),f:"400 30px "+FC,tr:8,
+                 a:.78*(m.op/.85),h:34});
+    linhas.push({t:m.fone||"",f:"600 38px "+FC,tr:3,a:.86*(m.op/.85),h:44,zap:true});
+  }
+  var alt=0;
+  if(temLogo)alt+=lh+(linhas.length?16:0);
+  linhas.forEach(function(l,i){alt+=l.h+(i===0?14:0);});
+  var x=(dir==="r")?W-MX:MX;
+  var y=baixo?H-MY-alt:MY;
+  c.save();
+  c.textBaseline="top";
+  c.shadowColor="rgba(0,0,0,.72)";c.shadowBlur=24;c.shadowOffsetY=2;
+  if(temLogo){
+    c.globalAlpha=Math.min(1,m.op+.1);
+    c.drawImage(logoImg,(dir==="r")?x-lw:x,y,lw,lh);
+    c.globalAlpha=1;
+    y+=lh+(linhas.length?16:0);
+  }
+  linhas.forEach(function(l,i){
+    c.font=l.f;
+    c.fillStyle="rgba(255,255,255,"+Math.min(1,l.a).toFixed(3)+")";
+    if(l.zap){
+      var zs=40, gl=glifoZap(zs), tw=larg(c,l.t,l.tr), total=zs+12+tw;
+      var x0=(dir==="r")?x-total:x;
+      c.globalAlpha=Math.min(1,l.a);
+      c.drawImage(gl,x0,y+(l.h-zs)/2,zs,zs);
+      c.globalAlpha=1;
+      escreve(c,l.t,x0+zs+12,y,l.tr,"l");
+    }else escreve(c,l.t,x,y,l.tr,dir);
+    y+=l.h+(i===0?14:0);
+  });
+  c.restore();
+}
+
+/* ================================================================ GUIAS */
+function cantos(c,a,cor){
+  var x=a.x*W,y=a.y*H,w=a.w*W,h=a.h*H,L=Math.min(w,h)*.22;
+  c.strokeStyle=cor;c.lineWidth=5;c.lineCap="square";
+  [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(function(q){
+    c.beginPath();c.moveTo(q[0]+q[2]*L,q[1]);c.lineTo(q[0],q[1]);
+    c.lineTo(q[0],q[1]+q[3]*L);c.stroke();
+  });
+}
+function seta(c,p,u){
+  /* a seta fica dentro da parte de baixo do alvo: longe do texto do rodape */
+  var a=p.alvo, cxm=(a.x+a.w/2)*W, L=330, yb=Math.min((a.y+a.h)*H-30,1420);
+  c.save();c.strokeStyle="rgba(255,255,255,.80)";c.fillStyle="rgba(255,255,255,.80)";
+  c.lineWidth=7;c.lineCap="round";
+  function reta(x1,y1,x2,y2){
+    c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+    var an=Math.atan2(y2-y1,x2-x1);
+    c.beginPath();c.moveTo(x2,y2);
+    c.lineTo(x2-26*Math.cos(an-.42),y2-26*Math.sin(an-.42));
+    c.lineTo(x2-26*Math.cos(an+.42),y2-26*Math.sin(an+.42));
+    c.closePath();c.fill();
+    if(u>=0){
+      c.beginPath();c.arc(x1+(x2-x1)*u,y1+(y2-y1)*u,16,0,Math.PI*2);
+      c.fillStyle="#fff";c.fill();c.fillStyle="rgba(255,255,255,.80)";
+    }
+  }
+  function arco(esq){
+    var r=L/2, cy=yb+r*.7, a0=Math.PI*1.15, a1=Math.PI*1.85;
+    c.beginPath();c.arc(cxm,cy,r,a0,a1);c.stroke();
+    var an=esq?a0:a1, tx=cxm+r*Math.cos(an), ty=cy+r*Math.sin(an), d=esq?-1:1;
+    c.beginPath();c.moveTo(tx,ty);
+    c.lineTo(tx-d*20,ty-28);c.lineTo(tx-d*36,ty+2);c.closePath();c.fill();
+    if(u>=0){
+      var aa=esq?(a1-(a1-a0)*u):(a0+(a1-a0)*u);
+      c.beginPath();c.arc(cxm+r*Math.cos(aa),cy+r*Math.sin(aa),16,0,Math.PI*2);
+      c.fillStyle="#fff";c.fill();c.fillStyle="rgba(255,255,255,.80)";
+    }
+  }
+  if(p.mov==="pan-dir")reta(cxm-L/2,yb,cxm+L/2,yb);
+  else if(p.mov==="pan-esq")reta(cxm+L/2,yb,cxm-L/2,yb);
+  else if(p.mov==="orbita-dir")arco(false);
+  else if(p.mov==="orbita-esq")arco(true);
+  else if(p.mov==="recua")reta(cxm,yb,cxm,yb+L*.6);
+  else if(p.mov==="avanca")reta(cxm,yb+L*.6,cxm,yb);
+  else if(p.mov==="sobe")reta(cxm,yb,cxm,yb-L*.6);
+  else if(p.mov==="desce")reta(cxm,yb-L*.6,cxm,yb);
+  else if(p.mov==="passagem"){
+    c.setLineDash([22,18]);reta(a.x*W,yb,(a.x+a.w)*W,yb);c.setLineDash([]);
+  }
+  c.restore();
+}
+function desenhaGuias(p,u){
+  gtx.clearRect(0,0,W,H);
+  var gu=S.guias;
+  if(gu.segura){
+    gtx.fillStyle="rgba(0,0,0,.42)";
+    gtx.fillRect(0,1500,W,H-1500);
+    gtx.fillRect(W-132,900,132,600);
+    gtx.strokeStyle="rgba(255,255,255,.22)";gtx.lineWidth=2;
+    gtx.beginPath();gtx.moveTo(0,1500);gtx.lineTo(W,1500);gtx.stroke();
+    gtx.font="400 26px "+FC;
+    gtx.fillStyle="rgba(255,255,255,.52)";gtx.textBaseline="top";
+    gtx.fillText("O INSTAGRAM COBRE DAQUI PRA BAIXO",30,1512);
+  }
+  if(gu.terco){
+    gtx.strokeStyle="rgba(255,255,255,.15)";gtx.lineWidth=2;
+    [W/3,2*W/3].forEach(function(x){
+      gtx.beginPath();gtx.moveTo(x,0);gtx.lineTo(x,H);gtx.stroke();});
+    [H/3,2*H/3].forEach(function(y){
+      gtx.beginPath();gtx.moveTo(0,y);gtx.lineTo(W,y);gtx.stroke();});
+  }
+  if(gu.alvo)cantos(gtx,p.alvo,gravando?"rgba(255,68,56,.90)":"rgba(255,255,255,.80)");
+  if(gu.mov)seta(gtx,p,gravando?u:-1);
+  if(gravando){gtx.fillStyle="rgba(255,68,56,.95)";gtx.fillRect(0,0,W*u,10);}
+}
+
+/* ================================================================ LOOP */
+function cobre(){
+  var vw=video.videoWidth, vh=video.videoHeight;
+  if(!vw||!vh){ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);return false;}
+  var alvo=W/H, ar=vw/vh, sw, sh;
+  if(ar>alvo){sh=vh;sw=vh*alvo;}else{sw=vw;sh=vw/alvo;}
+  ctx.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,W,H);
+  return true;
+}
+function loop(){
+  requestAnimationFrame(loop);
+  cobre();
+  desenhaMarca(ctx);
+  var p=PLANOS[pid], u=0;
+  if(gravando){
+    var t=(performance.now()-t0)/1000, d=durPlano(p);
+    u=Math.min(1,t/d);
+    $("#cron").firstChild.nodeValue=fmt(Math.max(0,d-t));
+    $("#cronl").textContent="FALTAM";
+    marcaBatida(t);
+    if(t>=durAlvo)paraGravar();
+  }
+  desenhaGuias(p,u);
+}
+
+/* ================================================================ CLICK */
+var ac=null, ultBat=-1;
+function click(forte){
+  if(!S.click)return;
+  try{
+    if(!ac){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return;
+      ac=new AC();
+    }
+    if(ac.state==="suspended")ac.resume();
+    var o=ac.createOscillator(), gn=ac.createGain();
+    o.frequency.value=forte?1760:1100;
+    gn.gain.setValueAtTime(forte?.22:.10,ac.currentTime);
+    gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.055);
+    o.connect(gn);gn.connect(ac.destination);
+    o.start();o.stop(ac.currentTime+.06);
+  }catch(e){}
+}
+function marcaBatida(t){
+  var b=Math.floor(t/beat());
+  if(b!==ultBat&&b>=0){ultBat=b;click(b%4===0);}
+}
+
+/* ================================================================ GRAVAR */
+var MIMES=['video/mp4;codecs="avc1.42E01E"',"video/mp4",
+ "video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+function mime(){
+  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return "";
+  for(var i=0;i<MIMES.length;i++)
+    if(MediaRecorder.isTypeSupported(MIMES[i]))return MIMES[i];
+  return "";
+}
+function extDe(m){return m.indexOf("mp4")>=0?"mp4":"webm";}
+var mr=null, pedacos=[];
+
+function gravar(){
+  if(gravando||!stream)return;
+  var m=mime();
+  if(!m){
+    avisa("<h2>Este navegador não grava vídeo</h2><p>Use o Chrome no Android ou o "+
+      "Safari atualizado no iPhone.</p>","Fechar");
+    return;
+  }
+  var p=PLANOS[pid];
+  $("#rec").disabled=true;
+  var n=4;
+  function conta(){
+    if(n>0){
+      $("#cron").firstChild.nodeValue=String(n);
+      $("#cronl").textContent=(n===1?"JÁ":"PREPARA");
+      click(n===4||n===1);
+      n--;
+      setTimeout(conta,beat()*1000);
+      return;
+    }
+    $("#rec").disabled=false;
+    comeca(p,m);
+  }
+  conta();
+}
+function comeca(p,m){
+  var fonte;
+  try{
+    fonte=cv.captureStream(30);
+    if(!fonte.getVideoTracks().length)throw new Error("sem faixa de vídeo");
+  }catch(e){fonte=stream;}
+  try{
+    mr=new MediaRecorder(fonte,{mimeType:m,videoBitsPerSecond:+S.bits});
+  }catch(e){
+    try{mr=new MediaRecorder(fonte,{mimeType:m});}
+    catch(e2){
+      avisa("<h2>Não deu para iniciar a gravação</h2><p>"+e2.message+"</p>","Fechar");
+      return;
+    }
+  }
+  pedacos=[];
+  mr.ondataavailable=function(e){if(e.data&&e.data.size)pedacos.push(e.data);};
+  mr.onstop=function(){
+    var b=new Blob(pedacos,{type:m});
+    if(clipes[p.id]&&clipes[p.id].url)URL.revokeObjectURL(clipes[p.id].url);
+    clipes[p.id]={blob:b,url:URL.createObjectURL(b),ext:extDe(m),bytes:b.size,
+      quando:new Date().toLocaleTimeString("pt-BR")};
+    flash();atualizaRotulo();
+  };
+  durAlvo=durPlano(p)+(S.margem?.6:0);
+  try{mr.start(250);}
+  catch(e){avisa("<h2>A gravação não começou</h2><p>"+e.message+"</p>","Fechar");return;}
+  gravando=true;ultBat=-1;t0=performance.now();
+  $("#rec").classList.add("gravando");
+  $("#hud").classList.add("rec");
+  if(navigator.vibrate)navigator.vibrate(40);
+}
+function paraGravar(){
+  if(!gravando)return;
+  gravando=false;
+  $("#rec").classList.remove("gravando");
+  $("#hud").classList.remove("rec");
+  try{mr.stop();}catch(e){}
+  if(navigator.vibrate)navigator.vibrate([30,60,30]);
+  atualizaRotulo();
+}
+function flash(){
+  var f=$("#flash");f.style.opacity=".5";
+  setTimeout(function(){f.style.opacity="0";},90);
+}
+$("#rec").onclick=function(){gravando?paraGravar():gravar();};
+$("#ant").onclick=function(){
+  if(gravando)return;pid=(pid-1+PLANOS.length)%PLANOS.length;atualizaRotulo();};
+$("#prox").onclick=function(){
+  if(gravando)return;pid=(pid+1)%PLANOS.length;atualizaRotulo();};
+
+function atualizaRotulo(){
+  var p=PLANOS[pid];
+  $("#rn").textContent=pid+1;
+  $("#rt").textContent=PLANOS.length;
+  $("#rtt").textContent=p.nome;
+  $("#rte").textContent=p.enq;
+  $("#dica").textContent=p.dica;
+  if(!gravando){
+    $("#cron").firstChild.nodeValue=fmt(durPlano(p));
+    $("#cronl").textContent=p.tempos+" TEMPOS · "+(ALTTX[p.alt]||"").toUpperCase();
+  }
+  $("#passo").innerHTML=feitos().length+"/"+PLANOS.length+"<br>"+
+    (clipes[p.id]?'<span style="color:#5ad08a">gravado</span>'
+                 :'<span style="color:#9aa0ac">'+(MOVTX[p.mov]||"")+"</span>");
+}
+
+/* ================================================================ NÍVEL */
+var nivelLigado=false;
+function pedeNivel(){
+  if(!S.guias.nivel||nivelLigado)return;
+  function liga(){
+    nivelLigado=true;
+    window.addEventListener("deviceorientation",onNivel,true);
+  }
+  if(typeof DeviceOrientationEvent!=="undefined"&&
+     typeof DeviceOrientationEvent.requestPermission==="function"){
+    document.addEventListener("click",function h(){
+      document.removeEventListener("click",h);
+      DeviceOrientationEvent.requestPermission().then(function(r){
+        if(r==="granted")liga();
+      }).catch(function(){});
+    });
+  }else liga();
+}
+function onNivel(e){
+  var n=$("#nivel");
+  if(!S.guias.nivel){n.classList.remove("on");return;}
+  n.classList.add("on");
+  var gm=e.gamma||0, reto=Math.abs(gm)<3;
+  n.classList.toggle("reto",reto);
+  n.querySelector("b").textContent=reto?"no nível"
+    :(gm>0?"caindo à direita "+Math.abs(gm).toFixed(0)+"°"
+          :"caindo à esquerda "+Math.abs(gm).toFixed(0)+"°");
+  n.style.transform="translateY(-50%) rotate("+(-gm*.5).toFixed(2)+"deg)";
+}
+
+/* ================================================================ PLANOS */
+function pintaPlanos(){
+  var f=feitos().length;
+  $("#resumo").innerHTML=
+   '<div class="tot"><span>Planos gravados</span><b>'+f+" de "+PLANOS.length+"</b></div>"+
+   '<div class="tot"><span>Tempos de música</span><b>'+totalTempos()+"</b></div>"+
+   '<div class="tot"><span>Duração do reels</span><b>'+fmt(totalSeg())+" s</b></div>"+
+   '<div class="tot"><span>A '+S.bpm+" BPM, cada tempo</span><b>"+fmt(beat())+" s</b></div>";
+  $("#lista").innerHTML=PLANOS.map(function(p,i){
+    var c=clipes[p.id];
+    return '<div class="card'+(c?" feito":"")+'">'+
+      '<div class="num">'+(c?"&#10003;":(i+1))+'</div><div class="corpo">'+
+      '<div class="tt">'+p.nome+"</div>"+
+      '<div class="sub">'+p.enq+"</div>"+
+      '<div class="meta">'+p.tempos+" tempos · "+fmt(durPlano(p))+" s · "+
+        (MOVTX[p.mov]||"")+" · "+(ALTTX[p.alt]||"")+"</div>"+
+      '<div class="sub" style="color:#656c7a;margin-top:7px">'+p.dica+"</div>"+
+      '<div class="acoes"><button class="sm" data-ir="'+i+'">'+
+        (c?"Regravar":"Filmar este")+"</button>"+
+        (c?'<button class="sm" data-ver="1">Ver</button>':"")+"</div>"+
+      (c?'<video class="prev" controls playsinline preload="metadata" src="'+c.url+
+         '"></video>':"")+
+      "</div></div>";
+  }).join("");
+  $$("[data-ir]").forEach(function(b){
+    b.onclick=function(){pid=+b.getAttribute("data-ir");atualizaRotulo();vaiPara("filmar");};
+  });
+  ligaVer();
+}
+function ligaVer(){
+  $$("[data-ver]").forEach(function(b){
+    b.onclick=function(){
+      var v=b.parentNode.parentNode.querySelector("video");
+      if(v)v.style.display=(v.style.display==="block")?"none":"block";
+    };
+  });
+}
+
+/* ================================================================ ENTREGAR */
+function nomeArq(i,p){
+  return (i+1<10?"0":"")+(i+1)+"_"+p.id+"."+clipes[p.id].ext;
+}
+function baixa(nome,blob){
+  var url=(typeof blob==="string")?blob:URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;a.download=nome;a.style.display="none";
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){a.parentNode&&a.parentNode.removeChild(a);},600);
+}
+function txtRoteiro(){
+  var L=[],t=0;
+  L.push("ROTEIRO DE CORTES - BRAKKAR MOTORS");
+  L.push("gerado em "+new Date().toLocaleString("pt-BR"));
+  L.push("");
+  L.push("musica ....... "+S.bpm+" BPM   (um tempo = "+fmt(beat())+" s)");
+  L.push("total ........ "+totalTempos()+" tempos = "+fmt(totalSeg())+" s");
+  L.push("clipes ....... "+(S.margem?"com 0,6 s de folga, aparar no corte"
+                                     :"na duracao exata do corte"));
+  L.push("");
+  L.push(" n   entra      dura     tempos  plano");
+  PLANOS.forEach(function(p,i){
+    var n=(i+1<10?" ":"")+(i+1);
+    L.push(n+"   "+fmt(t)+" s   "+fmt(durPlano(p))+" s     "+p.tempos+"     "+
+      p.nome+(clipes[p.id]?"":"   [FALTA GRAVAR]"));
+    t+=durPlano(p);
+  });
+  L.push("");
+  L.push("-------------------------------------------------------------");
+  PLANOS.forEach(function(p,i){
+    L.push("");
+    L.push((i+1)+". "+p.nome.toUpperCase());
+    L.push("   enquadra: "+p.enq);
+    L.push("   camera:   "+(MOVTX[p.mov]||"")+", "+(ALTTX[p.alt]||""));
+    L.push("   nota:     "+p.dica);
+  });
+  return L.join("\r\n");
+}
+function txtBat(){
+  var f=feitos();
+  var L=["@echo off","chcp 65001 >nul",
+   "rem ---------------------------------------------------------------",
+   "rem  Monta o bruto do reels a partir dos clipes do app Diretor.",
+   "rem  Apara cada clipe no tempo exato do corte e cola tudo em 9:16.",
+   "rem  Encode igual ao do projeto: H.264 high, CRF 22, maxrate 6500k.",
+   "rem ---------------------------------------------------------------",
+   'cd /d "%~dp0"',""];
+  if(!f.length){
+    L.push("echo Nenhum clipe nesta pasta.","pause","exit /b");
+    return L.join("\r\n");
+  }
+  var ent=f.map(function(o){return '-i "'+nomeArq(o.i,o.p)+'"';}).join(" ^\r\n  ");
+  var fil=f.map(function(o,k){
+    return "["+k+":v]trim=0:"+durPlano(o.p).toFixed(3)+",setpts=PTS-STARTPTS,"+
+      "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"+
+      "fps=30,setsar=1[v"+k+"]";
+  }).join(";");
+  var cat=f.map(function(o,k){return "[v"+k+"]";}).join("")+
+    "concat=n="+f.length+":v=1:a=0[out]";
+  L.push("ffmpeg -y ^");
+  L.push("  "+ent+" ^");
+  L.push('  -filter_complex "'+fil+";"+cat+'" ^');
+  L.push('  -map "[out]" -c:v libx264 -profile:v high -preset slower -crf 22 ^');
+  L.push("  -maxrate 6500k -bufsize 13000k -pix_fmt yuv420p -g 60 -movflags +faststart ^");
+  L.push("  bruto.mp4");
+  L.push("");
+  var som=0;f.forEach(function(o){som+=durPlano(o.p);});
+  L.push("echo.");
+  L.push("echo Pronto: bruto.mp4 com "+f.length+" cortes, "+fmt(som)+" s.");
+  L.push("echo Agora entram a musica e os textos no pipeline do Python.");
+  L.push("pause");
+  return L.join("\r\n");
+}
+function pintaEntrega(){
+  var f=feitos(), h="";
+  if(!f.length){
+    $("#entrega").innerHTML='<div class="vazio">Nada gravado ainda.<br>'+
+      "Volte em <b>Filmar</b> e grave o plano 1.</div>";
+    return;
+  }
+  var bytes=0,som=0;
+  f.forEach(function(o){bytes+=clipes[o.p.id].bytes;som+=durPlano(o.p);});
+  var falta=PLANOS.length-f.length;
+  h+='<div class="bloco">'+
+    '<div class="tot"><span>Clipes</span><b>'+f.length+" de "+PLANOS.length+"</b></div>"+
+    '<div class="tot"><span>Juntos dão</span><b>'+fmt(som)+" s</b></div>"+
+    '<div class="tot"><span>Tamanho</span><b>'+
+      (bytes/1048576).toFixed(1).replace(".",",")+" MB</b></div>"+
+    (falta?'<div class="tot"><span style="color:#e8b84b">Faltam</span>'+
+      '<b style="color:#e8b84b">'+falta+" planos</b></div>":"")+"</div>";
+  h+='<div class="bloco"><h3>Baixar</h3>'+
+    '<button class="pri" id="e-tudo" style="width:100%;margin-bottom:9px">'+
+    "Baixar tudo ("+(f.length+2)+" arquivos)</button>"+
+    '<div class="lin"><button class="sm" id="e-rot">roteiro.txt</button>'+
+    '<button class="sm" id="e-bat">montar.bat</button></div>'+
+    '<p class="obs" style="margin:12px 0 0">Jogue tudo numa pasta só no PC e dê dois '+
+    "cliques no <b>montar.bat</b>. Sai o <b>bruto.mp4</b> com os cortes no tempo.</p></div>";
+  h+=f.map(function(o){
+    var c=clipes[o.p.id];
+    return '<div class="card feito"><div class="num">'+(o.i+1)+
+      '</div><div class="corpo">'+
+      '<div class="tt">'+o.p.nome+"</div>"+
+      '<div class="meta"><span class="arq">'+nomeArq(o.i,o.p)+"</span> · "+
+      fmt(durPlano(o.p))+" s · "+
+      (c.bytes/1048576).toFixed(1).replace(".",",")+" MB · "+c.quando+"</div>"+
+      '<div class="acoes"><button class="sm" data-b="'+o.p.id+'">Baixar</button>'+
+      '<button class="sm" data-ver="1">Ver</button></div>'+
+      '<video class="prev" controls playsinline preload="metadata" src="'+c.url+
+      '"></video></div></div>';
+  }).join("");
+  $("#entrega").innerHTML=h;
+  $("#e-rot").onclick=function(){
+    baixa("roteiro.txt",new Blob([txtRoteiro()],{type:"text/plain;charset=utf-8"}));};
+  $("#e-bat").onclick=function(){
+    baixa("montar.bat",new Blob([txtBat()],{type:"application/octet-stream"}));};
+  $("#e-tudo").onclick=function(){
+    var i=0;
+    (function passo(){
+      if(i<f.length){
+        baixa(nomeArq(f[i].i,f[i].p),clipes[f[i].p.id].blob);
+        i++;setTimeout(passo,800);
+        return;
+      }
+      baixa("roteiro.txt",new Blob([txtRoteiro()],{type:"text/plain;charset=utf-8"}));
+      setTimeout(function(){
+        baixa("montar.bat",new Blob([txtBat()],{type:"application/octet-stream"}));
+      },500);
+    })();
+  };
+  $$("[data-b]").forEach(function(b){
+    b.onclick=function(){
+      var id=b.getAttribute("data-b");
+      var o=feitos().filter(function(x){return x.p.id===id;})[0];
+      baixa(nomeArq(o.i,o.p),clipes[id].blob);
+    };
+  });
+  ligaVer();
+}
+
+/* ================================================================ AJUSTES */
+function liga(id,ler,aplicar){
+  var el=$(id);
+  var ev=(el.type==="checkbox"||el.tagName==="SELECT")?"change":"input";
+  el.addEventListener(ev,function(){aplicar(ler(el));salva();atualizaRotulo();});
+}
+function iniciaAjustes(){
+  $("#a-marca").checked=S.marca.on;
+  $("#a-nome").value=S.marca.nome;
+  $("#a-fone").value=S.marca.fone;
+  $("#a-canto").value=S.marca.canto;
+  $("#a-op").value=String(S.marca.op);
+  $("#a-solologo").checked=S.marca.solologo;
+  $("#a-bpm").value=S.bpm;
+  $("#a-click").checked=S.click;
+  $("#a-margem").checked=S.margem;
+  ["alvo","segura","nivel","terco","mov"].forEach(function(k){
+    if($("#a-"+k))$("#a-"+k).checked=!!S.guias[k];});
+  $("#a-qual").value=String(S.bits);
+
+  liga("#a-marca",function(e){return e.checked;},function(v){S.marca.on=v;});
+  liga("#a-nome",function(e){return e.value;},function(v){S.marca.nome=v;});
+  liga("#a-fone",function(e){return e.value;},function(v){S.marca.fone=v;});
+  liga("#a-canto",function(e){return e.value;},function(v){S.marca.canto=v;});
+  liga("#a-op",function(e){return +e.value;},function(v){S.marca.op=v;});
+  liga("#a-solologo",function(e){return e.checked;},function(v){S.marca.solologo=v;});
+  liga("#a-bpm",function(e){
+    return Math.max(40,Math.min(220,parseFloat(e.value)||118));},function(v){S.bpm=v;});
+  liga("#a-click",function(e){return e.checked;},function(v){S.click=v;});
+  liga("#a-margem",function(e){return e.checked;},function(v){S.margem=v;});
+  ["alvo","segura","nivel","terco","mov"].forEach(function(k){
+    liga("#a-"+k,function(e){return e.checked;},function(v){
+      S.guias[k]=v;if(k==="nivel"&&v)pedeNivel();});
+  });
+  liga("#a-qual",function(e){return +e.value;},function(v){S.bits=v;});
+  $("#a-cam").onchange=function(e){S.camId=e.target.value;salva();garanteCamera(true);};
+  $("#a-reabrir").onclick=function(){garanteCamera(true);};
+  $("#a-logo").onchange=function(e){
+    var fl=e.target.files&&e.target.files[0];
+    if(!fl)return;
+    var r=new FileReader();
+    r.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        logoImg=im;
+        try{localStorage.setItem("brakkar-logo",r.result);}catch(x){}
+      };
+      im.src=r.result;
+    };
+    r.readAsDataURL(fl);
+  };
+  $("#a-limpa").onclick=function(){
+    for(var k in clipes){URL.revokeObjectURL(clipes[k].url);delete clipes[k];}
+    atualizaRotulo();
+    $("#a-limpa").textContent="Apagado.";
+    setTimeout(function(){
+      $("#a-limpa").textContent="Apagar todos os clipes gravados";},1600);
+  };
+}
+
+/* ================================================================ BOOT */
+iniciaAjustes();
+atualizaRotulo();
+rodando=true;requestAnimationFrame(loop);
+document.addEventListener("click",function(){
+  if(ac&&ac.state==="suspended")ac.resume();},{once:true});
+window.addEventListener("beforeunload",function(e){
+  if(feitos().length){e.preventDefault();e.returnValue="";}});
+if(!window.isSecureContext){
+  avisa("<h2>Este endereço não é seguro</h2><p>A câmera só abre em <b>https://</b> ou "+
+    "em <b>localhost</b>. Abra o app pelo endereço que o <b>ABRIR-NO-CELULAR.bat</b> "+
+    "mostra, aceite o aviso do certificado, e a câmera passa a funcionar.</p>");
+  diag();
+}else garanteCamera();
+</script>
+</body>
+</html>
