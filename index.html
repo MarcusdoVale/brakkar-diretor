@@ -676,6 +676,19 @@ var CARROS={
   bico:[[160,176],[90,262],[20,430]],
   cinta:[[1680,1070],[2150,1098],[2900,1124],[3500,1152],[3950,1192]],
   aneis:[[132,852,250],[1550,1040,176],[2520,1398,176],[3200,1406,176],[4420,1180,210]]
+ },
+ compass:{
+  nome:"Jeep Compass (2017+)",
+  comp:4400,larg:1819,alt:1640,eixo:2636,balD:890,pneu:680,bitola:1550,
+  zb:290,zc:1250,rb:.92,rt:.84,tf:600,tr:3600,rf:.88,rr:.93,
+  topo:[[0,760],[30,900],[92,1012],[180,1062],[500,1086],[900,1112],
+        [1300,1150],[1480,1182],[1760,1330],[2040,1500],[2300,1618],
+        [2750,1640],[3250,1632],[3560,1612],[3700,1598]],
+  cauda:[[3900,1420],[4020,1252],[4080,1150],[4150,1000],[4182,860],
+         [4190,700],[4160,480],[4080,262],[3985,200]],
+  bico:[[160,200],[80,332],[10,540]],
+  cinta:[[1560,1186],[2000,1202],[2600,1218],[3150,1252],[3620,1332]],
+  aneis:[[180,1062,300],[1480,1182,200],[2300,1618,200],[3250,1632,200],[4150,1000,260]]
  }
 };
 /* onde voce fica em cada plano: az = angulo em volta do carro (0 = de frente,
@@ -686,17 +699,18 @@ var CAMS={
  tras34:{az:138,dh:4800,h:550},
  final:{az:36,dh:6400,h:560},
  andando:{az:86,dh:7200,h:560},
- roda:{az:78,dh:2000,h:260,mira:[920,770,330],so:["rodaF","arcoF"],lado:1}
+ roda:{az:78,dh:2000,h:260,mira:"rodaF",so:["rodaF","arcoF"],lado:1}
 };
 function hwZ(M,z){
-  var h=M.larg/2;
-  if(z<=250)return h*.90;
-  if(z<=1050)return h;
-  return h*(1-.20*(z-1050)/(M.alt-1050));
+  var h=M.larg/2,zb=M.zb||250,zc=M.zc||1050,rb=M.rb||.90,rt=M.rt||.80;
+  if(z<=zb)return h*rb;
+  if(z<=zc)return h;
+  return h*(1-(1-rt)*(z-zc)/(M.alt-zc));
 }
 function tapX(M,x){
-  if(x<700)return .84+.16*(x/700);
-  if(x>3700)return 1-.13*(x-3700)/(M.comp-3700);
+  var tf=M.tf||700,tr=M.tr||3700,rf=M.rf||.84,rr=M.rr||.87;
+  if(x<tf)return rf+(1-rf)*(x/tf);
+  if(x>tr)return 1-(1-rr)*(x-tr)/(M.comp-tr);
   return 1;
 }
 function HW(M,x,z){return hwZ(M,z)*tapX(M,x);}
@@ -748,7 +762,8 @@ function geo(M){
   M._g=L;return L;
 }
 function olho(M,c){
-  var P=c.mira||[M.comp/2,0,M.alt*.52],a=c.az*Math.PI/180;
+  var P=[M.comp/2,0,M.alt*.52],a=c.az*Math.PI/180;
+  if(c.mira==="rodaF")P=[M.balD,M.bitola/2,M.pneu/2];
   return {o:[P[0]-c.dh*Math.cos(a),P[1]+c.dh*Math.sin(a),c.h],c:P};
 }
 function base(cm){
