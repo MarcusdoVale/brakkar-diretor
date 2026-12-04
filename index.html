@@ -1123,11 +1123,42 @@ function nomeArq(i,p){
   return (i+1<10?"0":"")+(i+1)+"_"+p.id+"."+clipes[p.id].ext;
 }
 function baixa(nome,blob){
-  var url=(typeof blob==="string")?blob:URL.createObjectURL(blob);
+  /* o tipo vira octet-stream de proposito: com video/mp4 o Safari do iPhone
+     abre o arquivo no player em vez de salvar. Os bytes nao mudam.        */
+  var b=(typeof blob==="string")?null:new Blob([blob],{type:"application/octet-stream"});
+  var url=b?URL.createObjectURL(b):blob;
   var a=document.createElement("a");
-  a.href=url;a.download=nome;a.style.display="none";
+  a.href=url;a.download=nome;a.rel="noopener";a.style.display="none";
   document.body.appendChild(a);a.click();
-  setTimeout(function(){a.parentNode&&a.parentNode.removeChild(a);},600);
+  setTimeout(function(){
+    a.parentNode&&a.parentNode.removeChild(a);
+    if(b)URL.revokeObjectURL(url);
+  },1500);
+}
+/* No iPhone o caminho bom nao e baixar, e abrir o compartilhar do iOS:
+   de la da pra Salvar em Arquivos ou mandar direto pro PC.               */
+function fazFile(nome,blob){
+  try{return new File([blob],nome,{type:blob.type||"video/mp4"});}catch(e){return null;}
+}
+function temShare(){
+  if(!navigator.share||!navigator.canShare||!window.File)return false;
+  try{
+    return navigator.canShare({files:[new File([new Blob(["x"])],"t.mp4",{type:"video/mp4"})]});
+  }catch(e){return false;}
+}
+function manda(lista,quando){
+  var arqs=[],i,fl;
+  for(i=0;i<lista.length;i++){
+    fl=fazFile(lista[i].nome,lista[i].blob);
+    if(!fl)return false;
+    arqs.push(fl);
+  }
+  try{
+    if(!navigator.canShare({files:arqs}))return false;
+    navigator.share({files:arqs}).then(function(){quando&&quando(true);},
+      function(){quando&&quando(false);});
+    return true;
+  }catch(e){return false;}
 }
 function txtRoteiro(){
   var L=[],t=0;
@@ -1209,12 +1240,19 @@ function pintaEntrega(){
       (bytes/1048576).toFixed(1).replace(".",",")+" MB</b></div>"+
     (falta?'<div class="tot"><span style="color:#e8b84b">Faltam</span>'+
       '<b style="color:#e8b84b">'+falta+" planos</b></div>":"")+"</div>";
-  h+='<div class="bloco"><h3>Baixar</h3>'+
-    '<button class="pri" id="e-tudo" style="width:100%;margin-bottom:9px">'+
+  var sh=temShare();
+  h+='<div class="bloco"><h3>Levar pro PC</h3>'+
+    (sh?'<button class="pri" id="e-share" style="width:100%;margin-bottom:9px">'+
+      "Mandar os "+f.length+" clipes</button>":"")+
+    '<button class="'+(sh?"":"pri")+'" id="e-tudo" style="width:100%;margin-bottom:9px">'+
     "Baixar tudo ("+(f.length+2)+" arquivos)</button>"+
     '<div class="lin"><button class="sm" id="e-rot">roteiro.txt</button>'+
     '<button class="sm" id="e-bat">montar.bat</button></div>'+
-    '<p class="obs" style="margin:12px 0 0">Jogue tudo numa pasta só no PC e dê dois '+
+    (sh?'<p class="obs" style="margin:12px 0 0">No iPhone use o <b>Mandar</b>: abre o '+
+      "compartilhar do iOS, onde você escolhe <b>Salvar em Arquivos</b> ou manda pro PC. "+
+      "O <b>Baixar tudo</b> também funciona, mas o Safari pede permissão para vários "+
+      "arquivos de uma vez.</p>":"")+
+    '<p class="obs" style="margin:12px 0 0">No PC, jogue tudo numa pasta só e dê dois '+
     "cliques no <b>montar.bat</b>. Sai o <b>bruto.mp4</b> com os cortes no tempo.</p></div>";
   h+=f.map(function(o){
     var c=clipes[o.p.id];
@@ -1224,7 +1262,9 @@ function pintaEntrega(){
       '<div class="meta"><span class="arq">'+nomeArq(o.i,o.p)+"</span> · "+
       fmt(durPlano(o.p))+" s · "+
       (c.bytes/1048576).toFixed(1).replace(".",",")+" MB · "+c.quando+"</div>"+
-      '<div class="acoes"><button class="sm" data-b="'+o.p.id+'">Baixar</button>'+
+      '<div class="acoes">'+
+      (sh?'<button class="sm" data-m="'+o.p.id+'">Mandar</button>':"")+
+      '<button class="sm" data-b="'+o.p.id+'">Baixar</button>'+
       '<button class="sm" data-ver="1">Ver</button></div>'+
       '<video class="prev" controls playsinline preload="metadata" src="'+c.url+
       '"></video></div></div>';
@@ -1248,6 +1288,23 @@ function pintaEntrega(){
       },500);
     })();
   };
+  if($("#e-share"))$("#e-share").onclick=function(){
+    var bt=$("#e-share");
+    var lista=f.map(function(o){
+      return {nome:nomeArq(o.i,o.p),blob:clipes[o.p.id].blob};});
+    var ok=manda(lista,function(foi){
+      bt.textContent=foi?"Mandado.":"Mandar os "+f.length+" clipes";});
+    if(!ok)bt.textContent="Não deu — use Baixar tudo";
+  };
+  $$("[data-m]").forEach(function(b){
+    b.onclick=function(){
+      var id=b.getAttribute("data-m");
+      var o=feitos().filter(function(x){return x.p.id===id;})[0];
+      var ok=manda([{nome:nomeArq(o.i,o.p),blob:clipes[id].blob}],function(foi){
+        b.textContent=foi?"Mandado":"Mandar";});
+      if(!ok)b.textContent="não deu";
+    };
+  });
   $$("[data-b]").forEach(function(b){
     b.onclick=function(){
       var id=b.getAttribute("data-b");
