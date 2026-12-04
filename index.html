@@ -270,6 +270,15 @@ video.prev{width:100%;border-radius:11px;background:#000;margin-top:9px;display:
           <input type="checkbox" id="a-terco"></div>
         <div class="sw"><span>Seta do movimento</span>
           <input type="checkbox" id="a-mov" checked></div>
+        <div class="sw"><span>Silhueta do carro</span>
+          <input type="checkbox" id="a-sil" checked></div>
+        <div class="campo"><label>Modelo do carro</label>
+          <select id="a-modelo"></select></div>
+        <div class="campo"><label>Frente do carro virada para</label>
+          <select id="a-frente">
+            <option value="dir">a direita</option>
+            <option value="esq">a esquerda</option>
+          </select></div>
       </div>
 
       <div class="bloco">
@@ -427,13 +436,14 @@ var ALTTX={"chao":"rente ao chão","canela":"altura da canela","joelho":"altura 
 var S={bpm:118,click:true,margem:true,camId:"",bits:12000000,
  marca:{on:true,nome:"MARCUS DO VALE",fone:"34 99981-1244",canto:"alto-esquerda",
         op:.85,solologo:false},
- guias:{alvo:true,segura:true,nivel:true,terco:false,mov:true}};
+ guias:{alvo:true,segura:true,nivel:true,terco:false,mov:true},
+ sil:{on:true,modelo:"civic2017",frente:"dir"}};
 try{
   var g=localStorage.getItem("brakkar-diretor");
   if(g){
     var o=JSON.parse(g);
     for(var k in o){
-      if(k==="marca"||k==="guias"){for(var j in o[k])S[k][j]=o[k][j];}
+      if(k==="marca"||k==="guias"||k==="sil"){for(var j in o[k])S[k][j]=o[k][j];}
       else S[k]=o[k];
     }
   }
@@ -649,6 +659,152 @@ function desenhaMarca(c){
   c.restore();
 }
 
+
+/* ======================================= SILHUETA DO CARRO (so guia)
+   Um modelo 3D simples do carro, projetado da posicao onde voce vai estar:
+   distancia, altura e angulo de cada plano. Serve para encaixar o carro
+   dentro do desenho. NAO entra no video: e desenhado na camada de guias,
+   nunca na que grava.                                                   */
+var CARROS={
+ civic2017:{
+  nome:"Honda Civic 2017 (sed\u00e3)",
+  comp:4630,larg:1799,alt:1416,eixo:2700,balD:920,pneu:640,bitola:1540,
+  topo:[[0,620],[40,762],[132,852],[500,896],[1000,952],[1550,1040],
+        [1900,1176],[2240,1306],[2520,1398],[2950,1416],[3200,1406],
+        [3700,1330],[4080,1216],[4300,1188],[4420,1180]],
+  cauda:[[4560,1090],[4628,940],[4620,758],[4588,560],[4500,300],[4380,176]],
+  bico:[[160,176],[90,262],[20,430]],
+  cinta:[[1680,1070],[2150,1098],[2900,1124],[3500,1152],[3950,1192]],
+  aneis:[[132,852,250],[1550,1040,176],[2520,1398,176],[3200,1406,176],[4420,1180,210]]
+ }
+};
+/* onde voce fica em cada plano: az = angulo em volta do carro (0 = de frente,
+   90 = de lado), dh = distancia no chao em mm, h = altura da camera em mm. */
+var CAMS={
+ frente34:{az:46,dh:4800,h:550},
+ lateral:{az:90,dh:5400,h:420},
+ tras34:{az:138,dh:4800,h:550},
+ final:{az:36,dh:6400,h:560},
+ andando:{az:86,dh:7200,h:560},
+ roda:{az:78,dh:2000,h:260,mira:[920,770,330],so:["rodaF","arcoF"],lado:1}
+};
+function hwZ(M,z){
+  var h=M.larg/2;
+  if(z<=250)return h*.90;
+  if(z<=1050)return h;
+  return h*(1-.20*(z-1050)/(M.alt-1050));
+}
+function tapX(M,x){
+  if(x<700)return .84+.16*(x/700);
+  if(x>3700)return 1-.13*(x-3700)/(M.comp-3700);
+  return 1;
+}
+function HW(M,x,z){return hwZ(M,z)*tapX(M,x);}
+function geo(M){
+  if(M._g)return M._g;
+  var L=[],zr=M.pneu/2,ra=zr*1.22,e1=M.balD,e2=M.balD+M.eixo,bt=M.bitola/2,i,a;
+  function arco(cx){
+    var s=[],g;
+    for(a=0;a<=180;a+=12){g=a*Math.PI/180;s.push([cx+ra*Math.cos(g),zr+ra*Math.sin(g)]);}
+    return s;
+  }
+  var ad=arco(e1), at=arco(e2);
+  var perf=M.topo.slice();
+  M.cauda.forEach(function(q){perf.push(q);});
+  perf.push([e2+ra,176]);
+  perf=perf.concat(at);
+  perf.push([e2-ra,176],[e1+ra,176]);
+  perf=perf.concat(ad);
+  perf.push([e1-ra,176]);
+  M.bico.forEach(function(q){perf.push(q);});
+  perf.push(M.topo[0]);
+  [1,-1].forEach(function(sg){
+    var s=[];
+    perf.forEach(function(q){s.push([q[0],sg*HW(M,q[0],q[1]),q[1]]);});
+    L.push({g:"corpo",p:s,s:sg});
+    var b=[];
+    ad.forEach(function(q){b.push([q[0],sg*HW(M,q[0],q[1]),q[1]]);});
+    L.push({g:"arcoF",p:b,s:sg});
+    var v=[];
+    M.cinta.forEach(function(q){v.push([q[0],sg*HW(M,q[0],q[1]),q[1]]);});
+    L.push({g:"cinta",p:v,s:sg});
+  });
+  M.aneis.forEach(function(an){
+    var x=an[0],zt=an[1],zb=an[2],s=[],n=8,z;
+    for(i=0;i<=n;i++){z=zb+(zt-zb)*i/n;s.push([x,HW(M,x,z),z]);}
+    for(i=n;i>=0;i--){z=zb+(zt-zb)*i/n;s.push([x,-HW(M,x,z),z]);}
+    s.push([x,HW(M,x,zb),zb]);
+    L.push({g:"anel",p:s,s:0});
+  });
+  [[e1,"rodaF"],[e2,"rodaT"]].forEach(function(w){
+    [1,-1].forEach(function(sg){
+      [zr,zr*.60].forEach(function(r){
+        var s=[],g;
+        for(a=0;a<=360;a+=15){g=a*Math.PI/180;s.push([w[0]+r*Math.cos(g),sg*bt,zr+r*Math.sin(g)]);}
+        L.push({g:w[1],p:s,s:sg});
+      });
+    });
+  });
+  M._g=L;return L;
+}
+function olho(M,c){
+  var P=c.mira||[M.comp/2,0,M.alt*.52],a=c.az*Math.PI/180;
+  return {o:[P[0]-c.dh*Math.cos(a),P[1]+c.dh*Math.sin(a),c.h],c:P};
+}
+function base(cm){
+  var o=cm.o,C=cm.c,n;
+  var f=[C[0]-o[0],C[1]-o[1],C[2]-o[2]];
+  n=Math.sqrt(f[0]*f[0]+f[1]*f[1]+f[2]*f[2])||1;f=[f[0]/n,f[1]/n,f[2]/n];
+  var r=[f[1],-f[0],0];
+  n=Math.sqrt(r[0]*r[0]+r[1]*r[1])||1;r=[r[0]/n,r[1]/n,0];
+  var u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+  return {o:o,f:f,r:r,u:u};
+}
+function desenhaSil(c,p){
+  var M=CARROS[S.sil.modelo],cf=CAMS[p.id];
+  if(!M||!cf)return;
+  var g=geo(M),B=base(olho(M,cf)),fl=(S.sil.frente==="esq")?-1:1;
+  var seg=[],mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+  g.forEach(function(pl){
+    if(cf.so&&cf.so.indexOf(pl.g)<0)return;
+    if(cf.lado&&pl.s&&pl.s!==cf.lado*fl)return;
+    var cur=[];
+    pl.p.forEach(function(q){
+      var vx=q[0]-B.o[0],vy=fl*q[1]-B.o[1],vz=q[2]-B.o[2];
+      var Z=vx*B.f[0]+vy*B.f[1]+vz*B.f[2];
+      if(Z<300){if(cur.length>1)seg.push({g:pl.g,p:cur});cur=[];return;}
+      var X=(vx*B.r[0]+vy*B.r[1]+vz*B.r[2])/Z;
+      var Y=-(vx*B.u[0]+vy*B.u[1]+vz*B.u[2])/Z;
+      if(X<mnx)mnx=X; if(X>mxx)mxx=X;
+      if(Y<mny)mny=Y; if(Y>mxy)mxy=Y;
+      cur.push([X,Y]);
+    });
+    if(cur.length>1)seg.push({g:pl.g,p:cur});
+  });
+  if(!seg.length||mxx<=mnx||mxy<=mny)return;
+  var a=p.alvo,aw=a.w*W,ah=a.h*H;
+  var k=Math.min(aw/(mxx-mnx),ah/(mxy-mny));
+  var ox=a.x*W+(aw-(mxx-mnx)*k)/2-mnx*k;
+  var oy=a.y*H+(ah-(mxy-mny)*k)/2-mny*k;
+  var forte=gravando?.34:.58, fraco=gravando?.13:.24;
+  c.save();
+  c.lineJoin="round";c.lineCap="round";
+  c.shadowColor="rgba(0,0,0,.55)";c.shadowBlur=8;
+  [["anel",fraco,2.5],["cinta",fraco,2.5],["rodaT",forte*.70,3],
+   ["rodaF",forte*.70,3],["arcoF",forte,4],["corpo",forte,4.5]]
+  .forEach(function(st){
+    c.strokeStyle="rgba(255,255,255,"+st[1]+")";c.lineWidth=st[2];
+    seg.forEach(function(sg){
+      if(sg.g!==st[0])return;
+      var q=sg.p;
+      c.beginPath();c.moveTo(q[0][0]*k+ox,q[0][1]*k+oy);
+      for(var i=1;i<q.length;i++)c.lineTo(q[i][0]*k+ox,q[i][1]*k+oy);
+      c.stroke();
+    });
+  });
+  c.restore();
+}
+
 /* ================================================================ GUIAS */
 function cantos(c,a,cor){
   var x=a.x*W,y=a.y*H,w=a.w*W,h=a.h*H,L=Math.min(w,h)*.22;
@@ -720,6 +876,7 @@ function desenhaGuias(p,u){
     [H/3,2*H/3].forEach(function(y){
       gtx.beginPath();gtx.moveTo(0,y);gtx.lineTo(W,y);gtx.stroke();});
   }
+  if(S.sil.on)desenhaSil(gtx,p);
   if(gu.alvo)cantos(gtx,p.alvo,gravando?"rgba(255,68,56,.90)":"rgba(255,255,255,.80)");
   if(gu.mov)seta(gtx,p,gravando?u:-1);
   if(gravando){gtx.fillStyle="rgba(255,68,56,.95)";gtx.fillRect(0,0,W*u,10);}
@@ -1105,6 +1262,14 @@ function iniciaAjustes(){
   ["alvo","segura","nivel","terco","mov"].forEach(function(k){
     if($("#a-"+k))$("#a-"+k).checked=!!S.guias[k];});
   $("#a-qual").value=String(S.bits);
+  var selm=$("#a-modelo");
+  for(var cm in CARROS){
+    var opc=document.createElement("option");
+    opc.value=cm;opc.textContent=CARROS[cm].nome;selm.appendChild(opc);
+  }
+  selm.value=S.sil.modelo;
+  $("#a-sil").checked=S.sil.on;
+  $("#a-frente").value=S.sil.frente;
 
   liga("#a-marca",function(e){return e.checked;},function(v){S.marca.on=v;});
   liga("#a-nome",function(e){return e.value;},function(v){S.marca.nome=v;});
@@ -1120,6 +1285,9 @@ function iniciaAjustes(){
     liga("#a-"+k,function(e){return e.checked;},function(v){
       S.guias[k]=v;if(k==="nivel"&&v)pedeNivel();});
   });
+  liga("#a-sil",function(e){return e.checked;},function(v){S.sil.on=v;});
+  liga("#a-modelo",function(e){return e.value;},function(v){S.sil.modelo=v;});
+  liga("#a-frente",function(e){return e.value;},function(v){S.sil.frente=v;});
   liga("#a-qual",function(e){return +e.value;},function(v){S.bits=v;});
   $("#a-cam").onchange=function(e){S.camId=e.target.value;salva();garanteCamera(true);};
   $("#a-reabrir").onclick=function(){garanteCamera(true);};
