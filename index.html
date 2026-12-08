@@ -1103,7 +1103,7 @@ function loop(){
     marcaBatida(t);
     /* solto grava até o dedo dele; o teto só existe para o telefone não
        encher a memória se o botão escapar no bolso. */
-    if(S.solto?(t>=d*3+12):(t>=durAlvo))paraGravar();
+    if(S.solto?(t>=120):(t>=durAlvo))paraGravar();
   }
   desenhaGuias(p,u);
 }
@@ -1190,8 +1190,14 @@ function comeca(p,m){
     if(descartaClipe){descartaClipe=false;pedacos=[];return;}
     var b=new Blob(pedacos,{type:m});
     if(clipes[p.id]&&clipes[p.id].url)URL.revokeObjectURL(clipes[p.id].url);
+    /* Numa tomada longa o bom esta no fim: ele aperta, respira, se firma,
+       faz o movimento e so entao para. Aparar do zero jogaria fora o
+       movimento e guardaria a tremida do comeco. Por isso o trecho comeca
+       encostado no fim; o controle em Entregar move isso. */
+    var dBruta=Math.max(ultDur,durPlano(p)), sobra=dBruta-durPlano(p);
     clipes[p.id]={blob:b,url:URL.createObjectURL(b),ext:extDe(m),bytes:b.size,
-      quando:new Date().toLocaleTimeString("pt-BR")};
+      quando:new Date().toLocaleTimeString("pt-BR"),
+      dur:dBruta, ini:(sobra>1.5?sobra:0)};
     flash();atualizaRotulo();
   };
   durAlvo=durPlano(p)+(S.margem?.6:0);
@@ -1202,8 +1208,10 @@ function comeca(p,m){
   $("#hud").classList.add("rec");
   if(navigator.vibrate)navigator.vibrate(40);
 }
+var ultDur=0;
 function paraGravar(){
   if(!gravando)return;
+  ultDur=(performance.now()-t0)/1000;
   gravando=false;
   $("#rec").classList.remove("gravando");
   $("#hud").classList.remove("rec");
@@ -1383,8 +1391,11 @@ function txtRoteiro(){
   L.push(" n   entra      dura     tempos  plano");
   PLANOS.forEach(function(p,i){
     var n=(i+1<10?" ":"")+(i+1);
+    var c=clipes[p.id], ex="";
+    if(c&&iniDe(p)>0.05)
+      ex="   [apara a partir de "+fmt(iniDe(p))+" s da tomada de "+fmt(c.dur)+" s]";
     L.push(n+"   "+fmt(t)+" s   "+fmt(durPlano(p))+" s     "+p.tempos+"     "+
-      p.nome+(clipes[p.id]?"":"   [FALTA GRAVAR]"));
+      p.nome+(c?ex:"   [FALTA GRAVAR]"));
     t+=durPlano(p);
   });
   L.push("");
@@ -1397,6 +1408,12 @@ function txtRoteiro(){
     L.push("   nota:     "+p.dica);
   });
   return L.join("\r\n");
+}
+function iniDe(p){
+  var c=clipes[p.id];
+  if(!c)return 0;
+  var sobra=Math.max(0,(c.dur||durPlano(p))-durPlano(p));
+  return Math.min(Math.max(0,c.ini||0),sobra);
 }
 function txtBat(){
   var f=feitos();
@@ -1413,7 +1430,9 @@ function txtBat(){
   }
   var ent=f.map(function(o){return '-i "'+nomeArq(o.i,o.p)+'"';}).join(" ^\r\n  ");
   var fil=f.map(function(o,k){
-    return "["+k+":v]trim=0:"+durPlano(o.p).toFixed(3)+",setpts=PTS-STARTPTS,"+
+    var i0=iniDe(o.p);
+    return "["+k+":v]trim="+i0.toFixed(3)+":"+(i0+durPlano(o.p)).toFixed(3)+
+      ",setpts=PTS-STARTPTS,"+
       "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"+
       "fps=30,setsar=1[v"+k+"]";
   }).join(";");
@@ -1432,6 +1451,24 @@ function txtBat(){
   L.push("echo Agora entram a musica e os textos no pipeline do Python.");
   L.push("pause");
   return L.join("\r\n");
+}
+/* A tomada e maior que o corte: este controle diz QUAL pedaco dela entra.
+   Mexer nele move o preview junto, entao da para ver o trecho antes de levar
+   pro PC. O montar.bat apara exatamente aqui. */
+function trechoHTML(o){
+  var c=clipes[o.p.id], d=durPlano(o.p);
+  var sobra=Math.max(0,(c.dur||d)-d);
+  if(sobra<=0.05)return "";
+  var i0=iniDe(o.p);
+  return '<div class="trecho" style="margin-top:9px">'+
+    '<input type="range" data-ini="'+o.p.id+'" style="width:100%;margin:0" '+
+    'min="0" max="'+sobra.toFixed(2)+'" step="0.05" value="'+i0.toFixed(2)+'">'+
+    '<div class="sub" data-lab="'+o.p.id+'" style="color:#8b93a1;margin-top:2px">'+
+    rotuloTrecho(o)+"</div></div>";
+}
+function rotuloTrecho(o){
+  var d=durPlano(o.p), i0=iniDe(o.p);
+  return "usa de "+fmt(i0)+" s a "+fmt(i0+d)+" s da tomada";
 }
 function pintaEntrega(){
   var f=feitos(), h="";
@@ -1469,9 +1506,10 @@ function pintaEntrega(){
     return '<div class="card feito"><div class="num">'+(o.i+1)+
       '</div><div class="corpo">'+
       '<div class="tt">'+o.p.nome+"</div>"+
-      '<div class="meta"><span class="arq">'+nomeArq(o.i,o.p)+"</span> · "+
-      fmt(durPlano(o.p))+" s · "+
+      '<div class="meta"><span class="arq">'+nomeArq(o.i,o.p)+"</span> · tomada de "+
+      fmt(c.dur||durPlano(o.p))+" s · "+
       (c.bytes/1048576).toFixed(1).replace(".",",")+" MB · "+c.quando+"</div>"+
+      trechoHTML(o)+
       '<div class="acoes">'+
       (sh?'<button class="sm" data-m="'+o.p.id+'">Mandar</button>':"")+
       '<button class="sm" data-b="'+o.p.id+'">Baixar</button>'+
@@ -1513,6 +1551,18 @@ function pintaEntrega(){
       var ok=manda([{nome:nomeArq(o.i,o.p),blob:clipes[id].blob}],function(foi){
         b.textContent=foi?"Mandado":"Mandar";});
       if(!ok)b.textContent="não deu";
+    };
+  });
+  $$("[data-ini]").forEach(function(r){
+    r.oninput=function(){
+      var id=r.getAttribute("data-ini");
+      clipes[id].ini=+r.value;
+      var o=feitos().filter(function(x){return x.p.id===id;})[0];
+      var lab=document.querySelector('[data-lab="'+id+'"]');
+      if(lab)lab.textContent=rotuloTrecho(o);
+      var cd=r.parentNode.parentNode;
+      var v=cd?cd.querySelector("video.prev"):null;
+      if(v){try{v.currentTime=clipes[id].ini;}catch(e){}}
     };
   });
   $$("[data-b]").forEach(function(b){
