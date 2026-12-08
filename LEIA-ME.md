@@ -20,7 +20,7 @@ página em `http://` comum — essa é a única razão do certificado e do .bat.
 
 | | |
 |---|---|
-| **Marca d'água** | nome + WhatsApp com o mesmo desenho dos vídeos do projeto, **gravada no arquivo**. Canto, força e logo em PNG ficam em Ajustes. |
+| **Marca d'água** | nome + WhatsApp com o mesmo desenho das capas do projeto (`build/capa.py`, `def assinatura`): mesma fonte, mesmos corpos, mesmo halo escuro atrás da letra, **gravada no arquivo**. O halo não é enfeite — sem ele o branco some em para-brisa, capô claro e céu. Canto, força e logo em PNG ficam em Ajustes. |
 | **Roteiro** | 14 planos, 66 tempos, 33,56 s a 118 BPM. Cada um diz o que enquadrar, qual o movimento da câmera e em que altura. |
 | **Alvo na tela** | os cantos mostram onde o carro tem de ficar. Mudam de branco para vermelho enquanto grava. |
 | **Área do Instagram** | a faixa escura de baixo e a coluna da direita são o que o app cobre com nome, legenda e botões. Nada que importa ali. |
@@ -45,7 +45,7 @@ Precisa do **ffmpeg no PATH** — o mesmo que o projeto já usa.
 
 | arquivo | o que é |
 |---|---|
-| `index.html` | o app inteiro, um arquivo só |
+| `index.html` | o app inteiro, um arquivo só, com a Bahnschrift condensada embutida (17 KB). Vai embutida porque o celular filma em pátio, às vezes sem internet, e fonte que não carrega grava a marca d'água em outra letra |
 | `manifest.json` | faz ele instalar como app na tela inicial |
 | `servir.py` | servidor HTTPS da rede de casa |
 | `ABRIR-NO-CELULAR.bat` | roda o servidor |
